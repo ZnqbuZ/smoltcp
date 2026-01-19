@@ -746,7 +746,8 @@ impl<'a> Socket<'a> {
     /// Used in internal calculations as well as packet generation.
     #[inline]
     fn scaled_window(&self) -> u16 {
-        u16::try_from(self.rx_buffer.window() >> self.remote_win_shift).unwrap_or(u16::MAX)
+        let window = self.rx_buffer.window().saturating_div(4);
+        u16::try_from(window >> self.remote_win_shift).unwrap_or(u16::MAX)
     }
 
     /// Return the last window field value, including scaling according to RFC 1323.
@@ -2332,6 +2333,9 @@ impl<'a> Socket<'a> {
             | State::FinWait2 => {
                 let new_win = self.scaled_window();
                 if let Some(last_win) = self.last_scaled_window() {
+                    if new_win == 0 && last_win > 0 {
+                        return true;
+                    }
                     new_win > 0 && new_win / 2 >= last_win
                 } else {
                     false
